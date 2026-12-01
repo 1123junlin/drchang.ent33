@@ -326,14 +326,15 @@ function signupBlock(a) {
   if (a.status === '招生額滿') return `<span class="note">本場已招生額滿，感謝大家的支持。</span>`;
   // 開放報名條件：L 欄（開放LINE OA報名）= Y，且 M 欄（會員報名連結）是有效網址；L 欄空白則不開放
   const isLink = s => /^https?:\/\/\S+$/i.test(s || '');
-  if (a.signupOpen && isLink(a.memberLink)) {
-    // N 欄（非會員報名連結）有值時，兩顆按鈕分別標示「會員報名／非會員報名」；O 欄說明顯示在按鈕下方
-    const hasFriend = isLink(a.friendLink);
-    html += `<a class="btn btn-gold" href="${esc(a.memberLink)}" target="_blank" rel="noopener">${hasFriend ? '會員報名' : '立即報名'}</a>`;
-    if (hasFriend) {
+  if (a.signupOpen) {
+    // L 欄 = Y 時，M、N、O 各自「有值才顯示」，互不牽動
+    const hasMember = isLink(a.memberLink), hasFriend = isLink(a.friendLink);
+    if (hasMember)
+      html += `<a class="btn btn-gold" href="${esc(a.memberLink)}" target="_blank" rel="noopener">${hasFriend ? '會員報名' : '立即報名'}</a>`;
+    if (hasFriend)
       html += `<a class="btn btn-navy" href="${esc(a.friendLink)}" target="_blank" rel="noopener">非會員報名</a>`;
-      if (a.friendNote) html += `<p class="signup-note"><b>非會員報名</b>${esc(a.friendNote)}</p>`;
-    }
+    if (a.friendNote)
+      html += `<p class="signup-note"><b>非會員報名</b>${esc(a.friendNote)}</p>`;
   }
   if (!html) html = `<span class="note">報名請洽<a href="${LINE_URL}" target="_blank" rel="noopener">白袍人生學院官方 LINE</a></span>`;
   return html;
