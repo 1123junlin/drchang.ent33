@@ -80,6 +80,11 @@
   .actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:6px}
   .note{font-size:13px;color:var(--graphite);opacity:.8}
   .note a{color:var(--navy);font-weight:500}
+  .signup-note{order:2;flex:1 1 100%;font-size:14px;line-height:1.6;color:var(--graphite)}
+  .signup-note b{font-weight:500;color:var(--sky);margin-right:8px}
+  .prep{background:var(--white);border:1px solid var(--cloud);border-left:3px solid var(--gold);border-radius:4px;padding:14px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .prep-label{font-size:13px;font-weight:700;color:var(--navy);letter-spacing:.08em}
+  .prep p{font-size:15px;line-height:1.65;color:var(--graphite)}
 
   .dm{background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px;min-height:320px;position:relative;cursor:zoom-in;border:0;width:100%;font:inherit}
   .dm img{max-width:100%;max-height:460px;width:auto;height:auto;display:block;border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -135,6 +140,8 @@
     .zoom-btn{display:none}
     .actions:not(:has(> :not(.zoom-btn))){display:none}
     .actions .btn-gold,.actions .btn-navy{flex:1 1 100%;padding:14px 18px;font-size:16px}
+    .prep .btn{width:100%;padding:13px 18px;font-size:15px}
+    .prep-label{font-size:14px}
   }
   @media (max-width:600px){
     header .wrap{gap:14px;padding-block:14px}
@@ -215,16 +222,18 @@ const SHEET_GID = '0';
 const CSV_URL   = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
 const LINE_URL  = 'https://lin.ee/0TZvAZH';
 
-// 欄位對應（A=0, B=1 … S=18），與 activities.html 相同
+// 欄位對應（A=0, B=1 … W=22）— 2026-12 表單新增 O、P、Q 欄後的版本
 // A 課程狀態 | B 活動名稱 | C 活動日期 | D 活動S-time | E 活動D-time
 // F 活動講師 | G 活動地點 | H 活動形式 | I 重要性 | J 負責人
-// K 報名費用 | L 開放LINE OA報名 | M 會員報名連結 | N 白院群友報名連結
-// O 活動DM   | P 學員分享#1 | Q 學員分享#2 | R 學員分享#3 | S 專刊
+// K 報名費用 | L 開放LINE OA報名 | M 會員報名連結 | N 非會員報名連結
+// O 非會員報名說明 | P 課前導讀連結 | Q 課前說明
+// R 活動DM | S 學員分享#1 | T 學員分享#2 | U 學員分享#3 | V 專刊 | W 備註
 const COL = {
   status:0, name:1, date:2, stime:3, dtime:4,
   speaker:5, location:6, format:7, importance:8, manager:9,
   fee:10, signupOpen:11, memberLink:12, friendLink:13,
-  dm:14, share1:15, share2:16, share3:17, journal:18
+  friendNote:14, preLink:15, preNote:16,
+  dm:17, share1:18, share2:19, share3:20, journal:21
 };
 
 const PAST_PAGE = 6;          // 往期活動一次顯示幾筆
@@ -318,12 +327,28 @@ function signupBlock(a) {
   // 開放報名條件：L 欄（開放LINE OA報名）= Y，且 M 欄（會員報名連結）是有效網址；L 欄空白則不開放
   const isLink = s => /^https?:\/\/\S+$/i.test(s || '');
   if (a.signupOpen && isLink(a.memberLink)) {
-    html += `<a class="btn btn-gold" href="${esc(a.memberLink)}" target="_blank" rel="noopener">立即報名</a>`;
-    if (isLink(a.friendLink))
-      html += `<a class="btn btn-navy" href="${esc(a.friendLink)}" target="_blank" rel="noopener">群友報名連結</a>`;
+    // N 欄（非會員報名連結）有值時，兩顆按鈕分別標示「會員報名／非會員報名」；O 欄說明顯示在按鈕下方
+    const hasFriend = isLink(a.friendLink);
+    html += `<a class="btn btn-gold" href="${esc(a.memberLink)}" target="_blank" rel="noopener">${hasFriend ? '會員報名' : '立即報名'}</a>`;
+    if (hasFriend) {
+      html += `<a class="btn btn-navy" href="${esc(a.friendLink)}" target="_blank" rel="noopener">非會員報名</a>`;
+      if (a.friendNote) html += `<p class="signup-note"><b>非會員報名</b>${esc(a.friendNote)}</p>`;
+    }
   }
   if (!html) html = `<span class="note">報名請洽<a href="${LINE_URL}" target="_blank" rel="noopener">白袍人生學院官方 LINE</a></span>`;
   return html;
+}
+
+// 課前準備：P 欄（課前導讀連結）、Q 欄（課前說明）任一有值就顯示
+function prepBlock(a) {
+  const link = /^https?:\/\/\S+$/i.test(a.preLink) ? a.preLink : '';
+  if (!link && !a.preNote) return '';
+  return `
+      <div class="prep">
+        <div class="prep-label">課前準備</div>
+        ${a.preNote ? `<p>${esc(a.preNote)}</p>` : ''}
+        ${link ? `<a class="btn btn-line" href="${esc(link)}" target="_blank" rel="noopener">觀看課前導讀</a>` : ''}
+      </div>`;
 }
 
 function upcomingCard(a, idx) {
@@ -347,6 +372,7 @@ function upcomingCard(a, idx) {
         ${a.location || a.format ? `<dt>地點</dt><dd>${esc(a.location)}${a.format ? `<span class="tag ${online ? 'tag-off' : 'tag-on'}">${esc(a.format)}</span>` : ''}</dd>` : ''}
         ${a.fee ? `<dt>費用</dt><dd>${esc(a.fee)}</dd>` : ''}
       </dl>
+      ${prepBlock(a)}
       <div class="actions">
         ${signupBlock(a)}
         ${a.dm ? `<button class="btn btn-line zoom-btn" data-dm="${esc(a.dm)}" data-alt="${esc(a.name)} 活動 DM">放大看 DM</button>` : ''}
@@ -422,6 +448,9 @@ async function loadData() {
       signupOpen: (r[COL.signupOpen] || '').trim().toUpperCase() === 'Y',
       memberLink: (r[COL.memberLink]  || '').trim(),
       friendLink: (r[COL.friendLink]  || '').trim(),
+      friendNote: (r[COL.friendNote]  || '').trim(),
+      preLink:    (r[COL.preLink]     || '').trim(),
+      preNote:    (r[COL.preNote]     || '').trim(),
       dm:          toRawUrl((r[COL.dm] || '').trim()),
       share1:      r[COL.share1]      || '',
       share2:      r[COL.share2]      || '',
